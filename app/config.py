@@ -6,6 +6,6 @@ class Settings(BaseSettings):
 
     database_url: str
     redis_url: str
-
+    embeddings_url: str
 
 settings = Settings()

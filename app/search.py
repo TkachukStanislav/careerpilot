@@ -10,6 +10,7 @@ async def search_vacancies(query: str, limit: int = 3) -> list[Vacancy]:
     async with SessionLocal() as session:
         result = await session.execute(
             select(Vacancy)
+            .where(Vacancy.embedding.is_not(None))
             .order_by(Vacancy.embedding.cosine_distance(query_vector))
             .limit(limit)
         )

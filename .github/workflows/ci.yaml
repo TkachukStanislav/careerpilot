@@ -9,6 +9,7 @@ jobs:
       DATABASE_URL: postgresql+asyncpg://test:test@localhost:5432/test
       REDIS_URL: redis://localhost:6379/0
       EMBEDDINGS_URL: http://localhost:8080
+      GEMINI_API_KEY: test-key
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

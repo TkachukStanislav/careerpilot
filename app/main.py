@@ -1,11 +1,22 @@
-from fastapi import FastAPI, Response
-from sqlalchemy import text
+from fastapi import FastAPI, HTTPException, Query, Response, status
+from sqlalchemy import func, select, text
 
-from app.cache import redis_client
 from app.db import SessionLocal
+from app.embeddings import embed
+from app.models import UsageLog, Vacancy
+from app.schemas import VacancyCreate, VacancyResponse
+from app.search import search_vacancies
+from app.llm import generate_text
+from app.cache import redis_client
 
 app = FastAPI(title="CareerPilot")
 
+async def check_redis() -> bool:
+    try:
+        await redis_client.ping()
+        return True
+    except Exception:
+        return False
 
 async def check_db() -> bool:
     try:
@@ -15,22 +26,74 @@ async def check_db() -> bool:
     except Exception:
         return False
 
-
-async def check_redis() -> bool:
-    try:
-        await redis_client.ping()
-        return True
-    except Exception:
-        return False
-
-
 @app.get("/health")
 async def health(response: Response):
     db_ok = await check_db()
     redis_ok = await check_redis()
-    if not (db_ok and redis_ok):
+    if not db_ok or not redis_ok:
         response.status_code = 503
     return {
         "db": "ok" if db_ok else "error",
         "redis": "ok" if redis_ok else "error",
     }
+
+
+@app.post("/vacancies", response_model=VacancyResponse, status_code=status.HTTP_201_CREATED)
+async def create_vacancy(payload: VacancyCreate):
+    text_to_embed = f"{payload.title}\n{payload.company}\n{payload.description}"
+    vector = await embed(text_to_embed)
+
+    vacancy = Vacancy(
+        title=payload.title,
+        company=payload.company,
+        description=payload.description,
+        embedding=vector,
+    )
+
+    async with SessionLocal() as session:
+        session.add(vacancy)
+        await session.commit()
+        await session.refresh(vacancy)
+        return vacancy
+
+
+@app.get("/vacancies/search", response_model=list[VacancyResponse])
+async def semantic_search(
+    q: str = Query(..., min_length=2, description="Пошуковий запит за змістом"),
+    limit: int = Query(3, ge=1, le=20),
+):
+    return await search_vacancies(query=q, limit=limit)
+
+
+@app.get("/vacancies/{vacancy_id}", response_model=VacancyResponse)
+async def get_vacancy(vacancy_id: int):
+    async with SessionLocal() as session:
+        result = await session.execute(select(Vacancy).where(Vacancy.id == vacancy_id))
+        vacancy = result.scalar_one_or_none()
+        if not vacancy:
+            raise HTTPException(status_code=404, detail="Vacancy not found")
+        return vacancy
+@app.post("/llm/test")
+async def test_llm(prompt: str = Query("Привіт! Підтверди, що ти працюєш.")):
+    reply = await generate_text(prompt=prompt, endpoint="/llm/test")
+    return {"reply": reply}
+
+
+@app.get("/usage")
+async def get_usage_stats():
+    async with SessionLocal() as session:
+        result = await session.execute(
+            select(
+                func.count(UsageLog.id).label("total_requests"),
+                func.coalesce(func.sum(UsageLog.input_tokens), 0).label("total_input_tokens"),
+                func.coalesce(func.sum(UsageLog.output_tokens), 0).label("total_output_tokens"),
+                func.coalesce(func.sum(UsageLog.cost_usd), 0.0).label("total_cost_usd"),
+            )
+        )
+        row = result.one()
+        return {
+            "total_requests": row.total_requests,
+            "total_input_tokens": row.total_input_tokens,
+            "total_output_tokens": row.total_output_tokens,
+            "total_cost_usd": round(row.total_cost_usd, 6),
+        }

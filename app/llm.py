@@ -8,8 +8,7 @@ client = genai.Client(api_key=settings.gemini_api_key)
 
 # Орієнтовні комерційні тарифи за 1 млн токенів (USD) для аналітики витрат
 MODEL_PRICING = {
-    "gemini-2.5-flash": {"input": 0.15, "output": 0.60},
-    "gemini-2.5-pro": {"input": 1.25, "output": 10.00},
+    "gemini-3.5-flash-lite": {"input": 0.30, "output": 2.50}
 }
 
 
@@ -28,8 +27,12 @@ async def generate_text(prompt: str, endpoint: str = "general") -> str:
     )
 
     usage = response.usage_metadata
-    input_tokens = usage.prompt_token_count if usage else 0
-    output_tokens = usage.candidates_token_count if usage else 0
+    input_tokens = (usage.prompt_token_count or 0) if usage else 0
+    output_tokens = 0
+    if usage:
+        answer = usage.candidates_token_count or 0
+        thoughts = usage.thoughts_token_count or 0
+        output_tokens = answer + thoughts
     cost = calculate_cost(settings.gemini_model, input_tokens, output_tokens)
 
     async with SessionLocal() as session:

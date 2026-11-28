@@ -8,7 +8,7 @@ class Settings(BaseSettings):
     redis_url: str
     embeddings_url: str
     gemini_api_key: str
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
 
 
 settings = Settings()

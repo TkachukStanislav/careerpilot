@@ -4,9 +4,9 @@ from sqlalchemy import func, select, text
 from app.db import SessionLocal
 from app.embeddings import embed
 from app.models import UsageLog, Vacancy
-from app.schemas import VacancyCreate, VacancyResponse
+from app.schemas import VacancyCreate, VacancyResponse, VacancyAnalysis
 from app.search import search_vacancies
-from app.llm import generate_text
+from app.llm import generate_text, analyze_vacancy
 from app.cache import redis_client
 
 app = FastAPI(title="CareerPilot")
@@ -97,3 +97,8 @@ async def get_usage_stats():
             "total_output_tokens": row.total_output_tokens,
             "total_cost_usd": round(row.total_cost_usd, 6),
         }
+@app.post("/vacancies/{vacancy_id}/analyze", response_model=VacancyAnalysis)
+async def analyze_saved_vacancy(vacancy_id: int):
+    vacancy = await get_vacancy(vacancy_id)
+    text = f"{vacancy.title}\n{vacancy.company}\n{vacancy.description}"
+    return await analyze_vacancy(text)

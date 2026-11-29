@@ -4,6 +4,7 @@ from google.genai import types
 from app.config import settings
 from app.db import SessionLocal
 from app.models import UsageLog
+from app.schemas import VacancyAnalysis
 
 client = genai.Client(api_key=settings.gemini_api_key)
 
@@ -27,13 +28,7 @@ def calculate_cost(model: str, input_tokens: int, output_tokens: int) -> float:
     return round(cost, 6)
 
 
-async def generate_text(prompt: str, endpoint: str = "general") -> str:
-    response = await client.aio.models.generate_content(
-        model=settings.gemini_model,
-        contents=prompt,
-        config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT),
-    )
-
+async def save_usage(response, endpoint: str) -> None:
     usage = response.usage_metadata
     input_tokens = (usage.prompt_token_count or 0) if usage else 0
     output_tokens = 0
@@ -54,4 +49,26 @@ async def generate_text(prompt: str, endpoint: str = "general") -> str:
         session.add(log)
         await session.commit()
 
+
+async def generate_text(prompt: str, endpoint: str = "general") -> str:
+    response = await client.aio.models.generate_content(
+        model=settings.gemini_model,
+        contents=prompt,
+        config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT),
+    )
+    await save_usage(response, endpoint)
     return response.text or ""
+
+
+async def analyze_vacancy(text: str, endpoint: str = "analyze") -> VacancyAnalysis:
+    response = await client.aio.models.generate_content(
+        model=settings.gemini_model,
+        contents=f"Проаналізуй вакансію:\n\n{text}",
+        config=types.GenerateContentConfig(
+            system_instruction=SYSTEM_PROMPT,
+            response_mime_type="application/json",
+            response_schema=VacancyAnalysis,
+        ),
+    )
+    await save_usage(response, endpoint)
+    return VacancyAnalysis.model_validate_json(response.text)

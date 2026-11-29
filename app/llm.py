@@ -1,4 +1,5 @@
 from google import genai
+from google.genai import types
 
 from app.config import settings
 from app.db import SessionLocal
@@ -6,14 +7,20 @@ from app.models import UsageLog
 
 client = genai.Client(api_key=settings.gemini_api_key)
 
-# Орієнтовні комерційні тарифи за 1 млн токенів (USD) для аналітики витрат
+SYSTEM_PROMPT = (
+    "Ти кар'єрний помічник CareerPilot. "
+    "Відповідай українською, коротко і по суті. "
+    "Якщо чогось не знаєш, так і скажи, не вигадуй."
+)
+
+# Ціни платного тарифу в USD за 1 млн токенів
 MODEL_PRICING = {
-    "gemini-3.5-flash-lite": {"input": 0.30, "output": 2.50}
+    "gemini-3.5-flash-lite": {"input": 0.30, "output": 2.50},
 }
 
 
 def calculate_cost(model: str, input_tokens: int, output_tokens: int) -> float:
-    rates = MODEL_PRICING.get(model, {"input": 0.15, "output": 0.60})
+    rates = MODEL_PRICING.get(model, MODEL_PRICING["gemini-3.5-flash-lite"])
     cost = (input_tokens / 1_000_000) * rates["input"] + (
         output_tokens / 1_000_000
     ) * rates["output"]
@@ -24,6 +31,7 @@ async def generate_text(prompt: str, endpoint: str = "general") -> str:
     response = await client.aio.models.generate_content(
         model=settings.gemini_model,
         contents=prompt,
+        config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT),
     )
 
     usage = response.usage_metadata

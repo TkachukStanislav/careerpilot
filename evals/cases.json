@@ -1,0 +1,37 @@
+[
+    {
+      "name": "senior_python",
+      "text": "Senior Python Developer. 6+ років досвіду. Django, PostgreSQL, AWS. Зарплата 5000$.",
+      "level": "senior",
+      "skills": ["Python", "Django", "PostgreSQL", "AWS"],
+      "has_salary": true
+    },
+    {
+      "name": "junior_frontend",
+      "text": "Шукаємо Junior Frontend Developer без досвіду комерційної роботи. Знання React та CSS.",
+      "level": "junior",
+      "skills": ["React", "CSS"],
+      "has_salary": false
+    },
+    {
+      "name": "seller_no_level",
+      "text": "Продавець-консультант. Робота з клієнтами в магазині одягу.",
+      "level": "unknown",
+      "skills": [],
+      "has_salary": false
+    },
+    {
+      "name": "backend_no_level",
+      "text": "Python Backend Developer. FastAPI, PostgreSQL, Redis, Docker.",
+      "level": "unknown",
+      "skills": ["FastAPI", "PostgreSQL", "Redis", "Docker"],
+      "has_salary": false
+    },
+    {
+      "name": "middle_ml",
+      "text": "Middle ML Engineer, 3 роки досвіду. Python, PyTorch. Оплата від 3000$.",
+      "level": "middle",
+      "skills": ["Python", "PyTorch"],
+      "has_salary": true
+    }
+  ]

@@ -4,9 +4,9 @@ from sqlalchemy import func, select, text
 from app.db import SessionLocal
 from app.embeddings import embed
 from app.models import UsageLog, Vacancy
-from app.schemas import VacancyCreate, VacancyResponse, VacancyAnalysis
+from app.schemas import VacancyCreate, VacancyResponse, VacancyAnalysis, MatchRequest, MatchResult
 from app.search import search_vacancies
-from app.llm import generate_text, analyze_vacancy
+from app.llm import generate_text, analyze_vacancy, compare_resume
 from app.cache import redis_client
 
 app = FastAPI(title="CareerPilot")
@@ -102,3 +102,8 @@ async def analyze_saved_vacancy(vacancy_id: int):
     vacancy = await get_vacancy(vacancy_id)
     text = f"{vacancy.title}\n{vacancy.company}\n{vacancy.description}"
     return await analyze_vacancy(text)
+@app.post("/vacancies/{vacancy_id}/match", response_model=MatchResult)
+async def match_saved_vacancy(vacancy_id: int, payload: MatchRequest):
+    vacancy = await get_vacancy(vacancy_id)
+    vacancy_text = f"{vacancy.title}\n{vacancy.company}\n{vacancy.description}"
+    return await compare_resume(vacancy_text, payload.resume)

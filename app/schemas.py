@@ -25,3 +25,10 @@ class VacancyAnalysis(BaseModel):
     level: Literal["junior", "middle", "senior", "unknown"] = Field(description="Рівень кандидата")
     salary: str | None = Field(description="Зарплата, якщо вказана, інакше null")
     summary: str = Field(description="Суть вакансії в одному-двох реченнях")
+class MatchResult(BaseModel):
+    score: int = Field(ge=0, le=100, description="Наскільки резюме відповідає вакансії, від 0 до 100")
+    matched: list[str] = Field(description="Вимоги вакансії, які є в резюме")
+    missing: list[str] = Field(description="Вимоги вакансії, яких у резюме нема")
+    advice: str = Field(description="Одна порада кандидату")
+class MatchRequest(BaseModel):
+    resume: str = Field(..., min_length=20, examples=["Python developer, 1 рік досвіду: FastAPI, PostgreSQL, Git."])

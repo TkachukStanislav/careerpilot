@@ -4,7 +4,7 @@ from google.genai import types
 from app.config import settings
 from app.db import SessionLocal
 from app.models import UsageLog
-from app.schemas import VacancyAnalysis
+from app.schemas import VacancyAnalysis, MatchResult
 
 client = genai.Client(api_key=settings.gemini_api_key)
 
@@ -72,3 +72,16 @@ async def analyze_vacancy(text: str, endpoint: str = "analyze") -> VacancyAnalys
     )
     await save_usage(response, endpoint)
     return VacancyAnalysis.model_validate_json(response.text)
+
+async def compare_resume(vacancy_text: str, resume: str, endpoint: str = "match") -> MatchResult:
+    response = await client.aio.models.generate_content(
+        model=settings.gemini_model,
+        contents=f"Порівняй резюме з вакансією.\n\nВакансія:\n{vacancy_text}\n\nРезюме:\n{resume}",
+        config=types.GenerateContentConfig(
+            system_instruction=SYSTEM_PROMPT,
+            response_mime_type="application/json",
+            response_schema=MatchResult,
+        ),
+    )
+    await save_usage(response, endpoint)
+    return MatchResult.model_validate_json(response.text)

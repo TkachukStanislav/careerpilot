@@ -1,12 +1,13 @@
 from fastapi import FastAPI, HTTPException, Query, Response, status
 from sqlalchemy import func, select, text
+from fastapi.responses import StreamingResponse
 
 from app.db import SessionLocal
 from app.embeddings import embed
 from app.models import UsageLog, Vacancy
 from app.schemas import VacancyCreate, VacancyResponse, VacancyAnalysis, MatchRequest, MatchResult
 from app.search import search_vacancies
-from app.llm import generate_text, analyze_vacancy, compare_resume
+from app.llm import generate_text, analyze_vacancy, compare_resume, stream_text
 from app.cache import redis_client
 
 app = FastAPI(title="CareerPilot")
@@ -107,3 +108,7 @@ async def match_saved_vacancy(vacancy_id: int, payload: MatchRequest):
     vacancy = await get_vacancy(vacancy_id)
     vacancy_text = f"{vacancy.title}\n{vacancy.company}\n{vacancy.description}"
     return await compare_resume(vacancy_text, payload.resume)
+
+@app.post("/llm/stream")
+async def stream_llm(prompt: str = Query("Дай 10 порад, як підготуватися до співбесіди")):
+    return StreamingResponse(stream_text(prompt), media_type="text/plain; charset=utf-8")

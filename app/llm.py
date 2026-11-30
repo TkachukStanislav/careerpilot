@@ -85,3 +85,17 @@ async def compare_resume(vacancy_text: str, resume: str, endpoint: str = "match"
     )
     await save_usage(response, endpoint)
     return MatchResult.model_validate_json(response.text)
+
+async def stream_text(prompt: str, endpoint: str = "stream"):
+    stream = await client.aio.models.generate_content_stream(
+        model=settings.gemini_model,
+        contents=prompt,
+        config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT),
+    )
+    last_chunk = None
+    async for chunk in stream:
+        last_chunk = chunk
+        if chunk.text:
+            yield chunk.text
+    if last_chunk:
+        await save_usage(last_chunk, endpoint)

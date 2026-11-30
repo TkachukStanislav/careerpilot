@@ -119,3 +119,27 @@ async def stream_llm(prompt: str = Query("Дай 10 порад, як підго�
 async def chat_endpoint(chat_id: str, payload: ChatRequest):
     reply = await chat_reply(chat_id, payload.message)
     return {"reply": reply}
+
+@app.get("/usage/by-endpoint")
+async def get_usage_by_endpoint():
+    async with SessionLocal() as session:
+        result = await session.execute(
+            select(
+                UsageLog.endpoint,
+                func.count(UsageLog.id).label("requests"),
+                func.sum(UsageLog.cost_usd).label("cost_usd"),
+            )
+            .group_by(UsageLog.endpoint)
+            .order_by(func.sum(UsageLog.cost_usd).desc())
+        )
+
+        rows = []
+        for row in result:
+            rows.append(
+                {
+                    "endpoint": row.endpoint,
+                    "requests": row.requests,
+                    "cost_usd": round(row.cost_usd, 6),
+                }
+            )
+        return rows

@@ -5,9 +5,9 @@ from fastapi.responses import StreamingResponse
 from app.db import SessionLocal
 from app.embeddings import embed
 from app.models import UsageLog, Vacancy
-from app.schemas import VacancyCreate, VacancyResponse, VacancyAnalysis, MatchRequest, MatchResult
+from app.schemas import VacancyCreate, VacancyResponse, VacancyAnalysis, MatchRequest, MatchResult, ChatRequest
 from app.search import search_vacancies
-from app.llm import generate_text, analyze_vacancy, compare_resume, stream_text
+from app.llm import generate_text, analyze_vacancy, compare_resume, stream_text, chat_reply
 from app.cache import redis_client
 
 app = FastAPI(title="CareerPilot")
@@ -112,3 +112,10 @@ async def match_saved_vacancy(vacancy_id: int, payload: MatchRequest):
 @app.post("/llm/stream")
 async def stream_llm(prompt: str = Query("Дай 10 порад, як підготуватися до співбесіди")):
     return StreamingResponse(stream_text(prompt), media_type="text/plain; charset=utf-8")
+
+
+
+@app.post("/chat/{chat_id}")
+async def chat_endpoint(chat_id: str, payload: ChatRequest):
+    reply = await chat_reply(chat_id, payload.message)
+    return {"reply": reply}

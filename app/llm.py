@@ -1,6 +1,7 @@
 from google import genai
 from google.genai import types
 
+from app.chat import add_message, get_history
 from app.config import settings
 from app.db import SessionLocal
 from app.models import UsageLog
@@ -99,3 +100,25 @@ async def stream_text(prompt: str, endpoint: str = "stream"):
             yield chunk.text
     if last_chunk:
         await save_usage(last_chunk, endpoint)
+
+    
+async def chat_reply(chat_id: str, message: str, endpoint: str = "chat") -> str:
+    history = await get_history(chat_id)
+    history.append({"role": "user", "text": message})
+
+    contents = []
+    for item in history:
+        part = types.Part(text=item["text"])
+        contents.append(types.Content(role=item["role"], parts=[part]))
+
+    response = await client.aio.models.generate_content(
+        model=settings.gemini_model,
+        contents=contents,
+        config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT),
+    )
+    await save_usage(response, endpoint)
+    reply = response.text or ""
+
+    await add_message(chat_id, "user", message)
+    await add_message(chat_id, "model", reply)
+    return reply

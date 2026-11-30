@@ -32,3 +32,7 @@ class MatchResult(BaseModel):
     advice: str = Field(description="Одна порада кандидату")
 class MatchRequest(BaseModel):
     resume: str = Field(..., min_length=20, examples=["Python developer, 1 рік досвіду: FastAPI, PostgreSQL, Git."])
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(..., min_length=1, examples=["Мене звати Стас"])

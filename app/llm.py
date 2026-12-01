@@ -2,6 +2,7 @@ from google import genai
 from google.genai import types
 
 from app.chat import add_message, get_history
+from app.tools import find_vacancies
 from app.config import settings
 from app.db import SessionLocal
 from app.models import UsageLog
@@ -122,3 +123,22 @@ async def chat_reply(chat_id: str, message: str, endpoint: str = "chat") -> str:
     await add_message(chat_id, "user", message)
     await add_message(chat_id, "model", reply)
     return reply
+async def ask_with_tools(question: str) -> dict:
+    response = await client.aio.models.generate_content(
+        model=settings.gemini_model,
+        contents=question,
+        config=types.GenerateContentConfig(
+            system_instruction=SYSTEM_PROMPT,
+            tools=[find_vacancies],
+            automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+        ),
+    )
+    await save_usage(response, "tools")
+
+    calls = []
+    for call in response.function_calls or []:
+        calls.append({"name": call.name, "args": dict(call.args)})
+
+    if calls:
+        return {"text": None, "calls": calls}
+    return {"text": response.text, "calls": []}

@@ -7,7 +7,7 @@ from app.embeddings import embed
 from app.models import UsageLog, Vacancy
 from app.schemas import VacancyCreate, VacancyResponse, VacancyAnalysis, MatchRequest, MatchResult, ChatRequest
 from app.search import search_vacancies
-from app.llm import generate_text, analyze_vacancy, compare_resume, stream_text, chat_reply
+from app.llm import generate_text, analyze_vacancy, compare_resume, stream_text, chat_reply, ask_with_tools
 from app.cache import redis_client
 
 app = FastAPI(title="CareerPilot")
@@ -143,3 +143,9 @@ async def get_usage_by_endpoint():
                 }
             )
         return rows
+
+
+
+@app.post("/agent/step")
+async def agent_step(question: str = Query("Знайди вакансії для Python бекенда")):
+    return await ask_with_tools(question)

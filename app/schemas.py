@@ -22,7 +22,7 @@ class VacancyResponse(BaseModel):
 
 class VacancyAnalysis(BaseModel):
     skills: list[str] = Field(description="Технічні навички, яких вимагає вакансія")
-    level: Literal["junior", "middle", "senior", "unknown"] = Field(description="Рівень кандидата")
+    level: Literal["junior", "middle", "senior", "unknown"] = Field(description="Рівень кандидата, якщо його не дано то unknown")
     salary: str | None = Field(description="Зарплата, якщо вказана, інакше null")
     summary: str = Field(description="Суть вакансії в одному-двох реченнях")
 class MatchResult(BaseModel):

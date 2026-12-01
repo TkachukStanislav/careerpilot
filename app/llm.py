@@ -142,3 +142,37 @@ async def ask_with_tools(question: str) -> dict:
     if calls:
         return {"text": None, "calls": calls}
     return {"text": response.text, "calls": []}
+
+
+
+TOOLS = {"find_vacancies": find_vacancies}
+
+
+async def answer_with_tools(question: str) -> str:
+    config = types.GenerateContentConfig(
+        system_instruction=SYSTEM_PROMPT,
+        tools=list(TOOLS.values()),
+        automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+    )
+    contents = [types.Content(role="user", parts=[types.Part(text=question)])]
+
+    response = await client.aio.models.generate_content(
+        model=settings.gemini_model, contents=contents, config=config
+    )
+    await save_usage(response, "agent")
+
+    if not response.function_calls:
+        return response.text or ""
+
+    contents.append(response.candidates[0].content)
+    parts = []
+    for call in response.function_calls:
+        result = await TOOLS[call.name](**call.args)
+        parts.append(types.Part.from_function_response(name=call.name, response={"result": result}))
+    contents.append(types.Content(role="user", parts=parts))
+
+    response = await client.aio.models.generate_content(
+        model=settings.gemini_model, contents=contents, config=config
+    )
+    await save_usage(response, "agent")
+    return response.text or ""

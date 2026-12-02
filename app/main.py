@@ -4,7 +4,7 @@ from fastapi.responses import StreamingResponse
 
 from app.db import SessionLocal
 from app.embeddings import embed
-from app.models import UsageLog, Vacancy
+from app.models import UsageLog, Vacancy, Draft
 from app.schemas import VacancyCreate, VacancyResponse, VacancyAnalysis, MatchRequest, MatchResult, ChatRequest
 from app.search import search_vacancies
 from app.llm import generate_text, analyze_vacancy, compare_resume, stream_text, chat_reply, ask_with_tools, answer_with_tools, run_agent, draft_letter
@@ -166,4 +166,35 @@ async def agent_run(question: str = Query("Знайди вакансії для 
 async def letter_for_vacancy(vacancy_id: int, payload: MatchRequest):
     vacancy = await get_vacancy(vacancy_id)
     vacancy_text = f"{vacancy.title}\n{vacancy.company}\n{vacancy.description}"
-    return {"draft": await draft_letter(vacancy_text, payload.resume)}
+    letter_text = await draft_letter(vacancy_text, payload.resume)
+
+    draft = Draft(vacancy_id=vacancy_id, text=letter_text)
+    async with SessionLocal() as session:
+        session.add(draft)
+        await session.commit()
+        await session.refresh(draft)
+    return {"draft_id": draft.id, "status": draft.status, "text": draft.text}
+
+
+
+async def set_draft_status(draft_id: int, new_status: str) -> dict:
+    async with SessionLocal() as session:
+        draft = await session.get(Draft, draft_id)
+        if draft is None:
+            raise HTTPException(status_code=404, detail="Draft not found")
+        if draft.status != "pending":
+            raise HTTPException(status_code=409, detail=f"Draft already {draft.status}")
+        draft.status = new_status
+        await session.commit()
+        return {"draft_id": draft.id, "status": draft.status}
+
+
+
+@app.post("/drafts/{draft_id}/approve")
+async def approve_draft(draft_id: int):
+    return await set_draft_status(draft_id, "approved")
+
+
+@app.post("/drafts/{draft_id}/reject")
+async def reject_draft(draft_id: int):
+    return await set_draft_status(draft_id, "rejected")

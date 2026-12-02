@@ -203,8 +203,29 @@ async def run_agent(question: str) -> str:
         contents.append(response.candidates[0].content)
         parts = []
         for call in response.function_calls:
-            result = await TOOLS[call.name](**call.args)
+            tool = TOOLS.get(call.name)
+            if tool is None:
+                result = {"error": "Такого інструмента нема"}
+            else:
+                result = await tool(**call.args)
             parts.append(types.Part.from_function_response(name=call.name, response={"result": result}))
         contents.append(types.Content(role="user", parts=parts))
 
     return "Агент не встиг завершити роботу за 5 кроків"
+
+
+
+LETTER_PROMPT = (
+    "Напиши короткий супровідний лист (до 120 слів) українською. "
+    "Використовуй ТІЛЬКИ факти з резюме. Не вигадуй досвід, навички чи цифри."
+)
+
+
+async def draft_letter(vacancy_text: str, resume: str) -> str:
+    response = await client.aio.models.generate_content(
+        model=settings.gemini_model,
+        contents=f"Вакансія:\n{vacancy_text}\n\nРезюме:\n{resume}",
+        config=types.GenerateContentConfig(system_instruction=LETTER_PROMPT),
+    )
+    await save_usage(response, "letter")
+    return response.text or ""

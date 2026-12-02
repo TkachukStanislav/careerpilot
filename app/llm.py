@@ -2,7 +2,7 @@ from google import genai
 from google.genai import types
 
 from app.chat import add_message, get_history
-from app.tools import find_vacancies
+from app.tools import find_vacancies, get_vacancy_details
 from app.config import settings
 from app.db import SessionLocal
 from app.models import UsageLog
@@ -145,7 +145,7 @@ async def ask_with_tools(question: str) -> dict:
 
 
 
-TOOLS = {"find_vacancies": find_vacancies}
+TOOLS = {"find_vacancies": find_vacancies, "get_vacancy_details": get_vacancy_details}
 
 
 async def answer_with_tools(question: str) -> str:
@@ -176,3 +176,35 @@ async def answer_with_tools(question: str) -> str:
     )
     await save_usage(response, "agent")
     return response.text or ""
+
+
+
+async def ask_model(contents, config):
+    response = await client.aio.models.generate_content(
+        model=settings.gemini_model, contents=contents, config=config
+    )
+    await save_usage(response, "agent")
+    return response
+
+
+async def run_agent(question: str) -> str:
+    config = types.GenerateContentConfig(
+        system_instruction=SYSTEM_PROMPT,
+        tools=list(TOOLS.values()),
+        automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+    )
+    contents = [types.Content(role="user", parts=[types.Part(text=question)])]
+
+    for _ in range(5):
+        response = await ask_model(contents, config)
+        if not response.function_calls:
+            return response.text or ""
+
+        contents.append(response.candidates[0].content)
+        parts = []
+        for call in response.function_calls:
+            result = await TOOLS[call.name](**call.args)
+            parts.append(types.Part.from_function_response(name=call.name, response={"result": result}))
+        contents.append(types.Content(role="user", parts=parts))
+
+    return "Агент не встиг завершити роботу за 5 кроків"

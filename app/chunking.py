@@ -1,4 +1,4 @@
-def split_text(text: str, size: int = 400, overlap: int = 50) -> list[str]:
+def split_text(text: str, size: int = 300, overlap: int = 40) -> list[str]:
     chunks = []
     start = 0
     while start < len(text):

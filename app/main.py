@@ -210,6 +210,7 @@ async def create_document(payload: DocumentCreate):
         session.add(document)
         await session.flush()
         for number, piece in enumerate(pieces):
-            session.add(Chunk(document_id=document.id, position=number, text=piece))
+            vector = await embed(piece)
+            session.add(Chunk(document_id=document.id, position=number, text=piece, embedding=vector))
         await session.commit()
         return {"document_id": document.id, "chunks": len(pieces)}

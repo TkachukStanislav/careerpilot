@@ -229,3 +229,21 @@ async def draft_letter(vacancy_text: str, resume: str) -> str:
     )
     await save_usage(response, "letter")
     return response.text or ""
+
+
+RAG_PROMPT = (
+    "Відповідай на питання лише за наведеними фрагментами документів. "
+    "Якщо відповіді у фрагментах нема, так і скажи: «У документах цього нема». "
+    "Не вигадуй і не використовуй зовнішні знання."
+)
+
+
+async def answer_from_context(question: str, fragments: list[str]) -> str:
+    context = "\n\n".join(f"[{number}] {text}" for number, text in enumerate(fragments, start=1))
+    response = await client.aio.models.generate_content(
+        model=settings.gemini_model,
+        contents=f"Фрагменти:\n{context}\n\nПитання: {question}",
+        config=types.GenerateContentConfig(system_instruction=RAG_PROMPT),
+    )
+    await save_usage(response, "rag")
+    return response.text or ""

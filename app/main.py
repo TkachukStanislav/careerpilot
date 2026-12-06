@@ -7,7 +7,7 @@ from app.embeddings import embed
 from app.models import UsageLog, Vacancy, Draft, Chunk, Document
 from app.schemas import VacancyCreate, VacancyResponse, VacancyAnalysis, MatchRequest, MatchResult, ChatRequest, DocumentCreate
 from app.search import search_vacancies, search_chunks
-from app.llm import generate_text, analyze_vacancy, compare_resume, stream_text, chat_reply, ask_with_tools, answer_with_tools, run_agent, draft_letter
+from app.llm import generate_text, analyze_vacancy, compare_resume, stream_text, chat_reply, ask_with_tools, answer_with_tools, run_agent, draft_letter, answer_from_context
 from app.cache import redis_client
 from app.chunking import split_text
 
@@ -224,3 +224,13 @@ async def chunk_search(q: str = Query(..., min_length=2), limit: int = Query(3, 
         {"document_id": c.document_id, "position": c.position, "distance": round(d, 3), "text": c.text}
         for c, d in rows
     ]
+
+
+
+
+@app.post("/ask")
+async def ask_documents(question: str = Query(..., min_length=3)):
+    rows = await search_chunks(question, limit=3)
+    fragments = [chunk.text for chunk, distance in rows]
+    answer = await answer_from_context(question, fragments)
+    return {"answer": answer}

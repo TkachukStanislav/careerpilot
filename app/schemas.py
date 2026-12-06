@@ -36,3 +36,9 @@ class MatchRequest(BaseModel):
 
 class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, examples=["Мене звати Стас"])
+
+
+
+class DocumentCreate(BaseModel):
+    title: str = Field(..., min_length=1, max_length=200, examples=["Вигадане резюме"])
+    text: str = Field(..., min_length=20)

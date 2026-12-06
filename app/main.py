@@ -4,11 +4,12 @@ from fastapi.responses import StreamingResponse
 
 from app.db import SessionLocal
 from app.embeddings import embed
-from app.models import UsageLog, Vacancy, Draft
-from app.schemas import VacancyCreate, VacancyResponse, VacancyAnalysis, MatchRequest, MatchResult, ChatRequest
+from app.models import UsageLog, Vacancy, Draft, Chunk, Document
+from app.schemas import VacancyCreate, VacancyResponse, VacancyAnalysis, MatchRequest, MatchResult, ChatRequest, DocumentCreate
 from app.search import search_vacancies
 from app.llm import generate_text, analyze_vacancy, compare_resume, stream_text, chat_reply, ask_with_tools, answer_with_tools, run_agent, draft_letter
 from app.cache import redis_client
+from app.chunking import split_text
 
 app = FastAPI(title="CareerPilot")
 
@@ -198,3 +199,17 @@ async def approve_draft(draft_id: int):
 @app.post("/drafts/{draft_id}/reject")
 async def reject_draft(draft_id: int):
     return await set_draft_status(draft_id, "rejected")
+
+
+@app.post("/documents", status_code=status.HTTP_201_CREATED)
+async def create_document(payload: DocumentCreate):
+    pieces = split_text(payload.text)
+
+    async with SessionLocal() as session:
+        document = Document(title=payload.title)
+        session.add(document)
+        await session.flush()
+        for number, piece in enumerate(pieces):
+            session.add(Chunk(document_id=document.id, position=number, text=piece))
+        await session.commit()
+        return {"document_id": document.id, "chunks": len(pieces)}

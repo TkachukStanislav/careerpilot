@@ -10,6 +10,7 @@ from app.search import search_vacancies, search_chunks
 from app.llm import generate_text, analyze_vacancy, compare_resume, stream_text, chat_reply, ask_with_tools, answer_with_tools, run_agent, draft_letter, answer_from_context
 from app.cache import redis_client
 from app.chunking import split_text
+import re
 
 app = FastAPI(title="CareerPilot")
 
@@ -233,4 +234,10 @@ async def ask_documents(question: str = Query(..., min_length=3)):
     rows = await search_chunks(question, limit=3)
     fragments = [chunk.text for chunk, distance in rows]
     answer = await answer_from_context(question, fragments)
-    return {"answer": answer}
+    cited = {int(number) for number in re.findall(r"\[(\d+)\]", answer)}
+    sources = [
+        {"number": number, "document_id": chunk.document_id, "position": chunk.position, "text": chunk.text}
+        for number, (chunk, distance) in enumerate(rows, start=1)
+        if number in cited
+    ]
+    return {"answer": answer, "sources": sources}

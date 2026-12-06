@@ -6,7 +6,7 @@ from app.db import SessionLocal
 from app.embeddings import embed
 from app.models import UsageLog, Vacancy, Draft, Chunk, Document
 from app.schemas import VacancyCreate, VacancyResponse, VacancyAnalysis, MatchRequest, MatchResult, ChatRequest, DocumentCreate
-from app.search import search_vacancies
+from app.search import search_vacancies, search_chunks
 from app.llm import generate_text, analyze_vacancy, compare_resume, stream_text, chat_reply, ask_with_tools, answer_with_tools, run_agent, draft_letter
 from app.cache import redis_client
 from app.chunking import split_text
@@ -214,3 +214,13 @@ async def create_document(payload: DocumentCreate):
             session.add(Chunk(document_id=document.id, position=number, text=piece, embedding=vector))
         await session.commit()
         return {"document_id": document.id, "chunks": len(pieces)}
+
+
+
+@app.get("/search/chunks")
+async def chunk_search(q: str = Query(..., min_length=2), limit: int = Query(3, ge=1, le=10)):
+    rows = await search_chunks(q, limit)
+    return [
+        {"document_id": c.document_id, "position": c.position, "distance": round(d, 3), "text": c.text}
+        for c, d in rows
+    ]

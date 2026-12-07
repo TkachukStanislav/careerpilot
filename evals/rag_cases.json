@@ -1,0 +1,6 @@
+[
+    {"name": "alex_docker", "question": "Does Alex know Docker?", "document_id": 8, "expect_found": true},
+    {"name": "borsch", "question": "Який рецепт борщу?", "document_id": null, "expect_found": false},
+    {"name": "oleksa_redis", "question": "Чи знає Олекса Redis?", "document_id": 4, "expect_found": true},
+    {"name": "maria_in_oleksa_doc", "question": "Чи знає Марія Redis?", "document_id": 4, "expect_found": false}
+  ]

@@ -236,8 +236,8 @@ async def chunk_search(q: str = Query(..., min_length=2), limit: int = Query(3, 
 
 
 @app.post("/ask")
-async def ask_documents(question: str = Query(..., min_length=3)):
-    rows = await search_chunks(question, limit=3)
+async def ask_documents(question: str = Query(..., min_length=3), document_id: int | None = None):
+    rows = await search_chunks(question, limit=3, document_id=document_id)
     fragments = [chunk.text for chunk, distance in rows]
     answer = await answer_from_context(question, fragments)
     cited = {int(n) for group in re.findall(r"\[([\d, ]+)\]", answer) for n in re.findall(r"\d+", group)}

@@ -17,13 +17,16 @@ async def search_vacancies(query: str, limit: int = 3) -> list[Vacancy]:
         return list(result.scalars())
 
 
-async def search_chunks(query: str, limit: int = 3):
+async def search_chunks(query: str, limit: int = 3, document_id: int | None = None):
     query_vector = await embed(query)
     distance = Chunk.embedding.cosine_distance(query_vector)
+    conditions = [Chunk.embedding.is_not(None)]
+    if document_id is not None:
+        conditions.append(Chunk.document_id == document_id)
     async with SessionLocal() as session:
         result = await session.execute(
             select(Chunk, distance.label("distance"))
-            .where(Chunk.embedding.is_not(None))
+            .where(*conditions)
             .order_by(distance)
             .limit(limit)
         )

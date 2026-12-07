@@ -1,4 +1,5 @@
-from fastapi import FastAPI, HTTPException, Query, Response, status
+from fastapi import FastAPI, HTTPException, Query, Response, status, UploadFile
+from pypdf import PdfReader
 from sqlalchemy import func, select, text
 from fastapi.responses import StreamingResponse
 
@@ -202,12 +203,11 @@ async def reject_draft(draft_id: int):
     return await set_draft_status(draft_id, "rejected")
 
 
-@app.post("/documents", status_code=status.HTTP_201_CREATED)
-async def create_document(payload: DocumentCreate):
-    pieces = split_text(payload.text)
+async def save_document(title: str, text: str) -> dict:
+    pieces = split_text(text)
 
     async with SessionLocal() as session:
-        document = Document(title=payload.title)
+        document = Document(title=title)
         session.add(document)
         await session.flush()
         for number, piece in enumerate(pieces):
@@ -215,6 +215,12 @@ async def create_document(payload: DocumentCreate):
             session.add(Chunk(document_id=document.id, position=number, text=piece, embedding=vector))
         await session.commit()
         return {"document_id": document.id, "chunks": len(pieces)}
+
+        
+
+@app.post("/documents", status_code=status.HTTP_201_CREATED)
+async def create_document(payload: DocumentCreate):
+    return await save_document(payload.title, payload.text)
 
 
 
@@ -234,10 +240,20 @@ async def ask_documents(question: str = Query(..., min_length=3)):
     rows = await search_chunks(question, limit=3)
     fragments = [chunk.text for chunk, distance in rows]
     answer = await answer_from_context(question, fragments)
-    cited = {int(number) for number in re.findall(r"\[(\d+)\]", answer)}
+    cited = {int(n) for group in re.findall(r"\[([\d, ]+)\]", answer) for n in re.findall(r"\d+", group)}
     sources = [
         {"number": number, "document_id": chunk.document_id, "position": chunk.position, "text": chunk.text}
         for number, (chunk, distance) in enumerate(rows, start=1)
         if number in cited
     ]
     return {"answer": answer, "sources": sources}
+
+
+
+@app.post("/documents/pdf", status_code=status.HTTP_201_CREATED)
+async def upload_pdf(file: UploadFile):
+    reader = PdfReader(file.file)
+    pdf_text = "\n".join(page.extract_text() or "" for page in reader.pages)
+    if not pdf_text.strip():
+        raise HTTPException(status_code=400, detail="У PDF немає тексту")
+    return await save_document(file.filename, pdf_text)

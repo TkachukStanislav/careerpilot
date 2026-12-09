@@ -42,3 +42,8 @@ class ChatRequest(BaseModel):
 class DocumentCreate(BaseModel):
     title: str = Field(..., min_length=1, max_length=200, examples=["Вигадане резюме"])
     text: str = Field(..., min_length=20)
+
+
+class JudgeVerdict(BaseModel):
+    supported: bool = Field(description="true, якщо кожне твердження відповіді підтверджене фрагментами")
+    reason: str = Field(description="Одне речення: чому так")

@@ -6,7 +6,7 @@ from app.tools import find_vacancies, get_vacancy_details
 from app.config import settings
 from app.db import SessionLocal
 from app.models import UsageLog
-from app.schemas import VacancyAnalysis, MatchResult
+from app.schemas import VacancyAnalysis, MatchResult, JudgeVerdict
 
 client = genai.Client(api_key=settings.gemini_api_key)
 
@@ -248,3 +248,26 @@ async def answer_from_context(question: str, fragments: list[str]) -> str:
     )
     await save_usage(response, "rag")
     return response.text or ""
+
+
+
+JUDGE_PROMPT = (
+    "Ти суворий перевіряльник. Тобі дано питання, фрагменти документів і відповідь. "
+    "Визнач, чи КОЖНЕ твердження у відповіді підтверджене фрагментами. "
+    "Якщо відповідь містить щось, чого у фрагментах нема, постав supported=false."
+)
+
+
+async def judge_answer(question: str, fragments: list[str], answer: str) -> JudgeVerdict:
+    context = "\n\n".join(f"[{number}] {text}" for number, text in enumerate(fragments, start=1))
+    response = await client.aio.models.generate_content(
+        model=settings.gemini_model,
+        contents=f"Питання: {question}\n\nФрагменти:\n{context}\n\nВідповідь: {answer}",
+        config=types.GenerateContentConfig(
+            system_instruction=JUDGE_PROMPT,
+            response_mime_type="application/json",
+            response_schema=JudgeVerdict,
+        ),
+    )
+    await save_usage(response, "judge")
+    return JudgeVerdict.model_validate_json(response.text)

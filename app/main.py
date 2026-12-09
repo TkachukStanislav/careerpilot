@@ -3,6 +3,7 @@ from pypdf import PdfReader
 from sqlalchemy import func, select, text
 from fastapi.responses import StreamingResponse
 
+from app.citations import cited_numbers
 from app.db import SessionLocal
 from app.embeddings import embed
 from app.models import UsageLog, Vacancy, Draft, Chunk, Document
@@ -240,7 +241,7 @@ async def ask_documents(question: str = Query(..., min_length=3), document_id: i
     rows = await search_chunks(question, limit=3, document_id=document_id)
     fragments = [chunk.text for chunk, distance in rows]
     answer = await answer_from_context(question, fragments)
-    cited = {int(n) for group in re.findall(r"\[([\d, ]+)\]", answer) for n in re.findall(r"\d+", group)}
+    cited = cited_numbers(answer)
     sources = [
         {"number": number, "document_id": chunk.document_id, "position": chunk.position, "text": chunk.text}
         for number, (chunk, distance) in enumerate(rows, start=1)

@@ -1,6 +1,7 @@
 import asyncio
 import json
 from pathlib import Path
+from evals.report import save_result
 
 from app.llm import analyze_vacancy
 
@@ -33,6 +34,7 @@ async def main():
             print("✅", case["name"])
 
     print(f"Результат: {passed} з {len(cases)}")
+    save_result("vacancies", passed, len(cases))
 
 
 asyncio.run(main())

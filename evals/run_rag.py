@@ -1,6 +1,7 @@
 import asyncio
 import json
 from pathlib import Path
+from evals.report import save_result
 
 from app.main import ask_documents
 
@@ -19,6 +20,6 @@ async def main():
         else:
             print("❌", case["name"], "|", result["answer"])
     print(f"Результат: {passed} з {len(cases)}")
-
+    save_result("rag", passed, len(cases))
 
 asyncio.run(main())

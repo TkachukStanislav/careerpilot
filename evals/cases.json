@@ -33,5 +33,9 @@
       "level": "middle",
       "skills": ["Python", "PyTorch"],
       "has_salary": true
-    }
+    },
+    {"name": "salary_range", "text": "Backend Developer (Python). Зарплата від 2000 до 3000 USD залежно від досвіду. FastAPI, PostgreSQL.", "level": "unknown", "skills": ["Python", "FastAPI", "PostgreSQL"], "has_salary": true},
+    {"name": "ten_years", "text": "Lead Java Engineer. 10+ років комерційного досвіду, Spring, Kafka, AWS.", "level": "senior", "skills": ["Java", "Spring", "Kafka", "AWS"], "has_salary": false},
+    {"name": "english_mid", "text": "We are hiring a Data Analyst with 3 years of experience. SQL, Python, Tableau.", "level": "middle", "skills": ["SQL", "Python", "Tableau"], "has_salary": false},
+    {"name": "intern", "text": "Стажування для студентів: вивчимо вас писати на Python, досвід не потрібен. Стипендія 8000 грн.", "level": "junior", "skills": ["Python"], "has_salary": true}
   ]

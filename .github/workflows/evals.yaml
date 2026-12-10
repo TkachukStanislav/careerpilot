@@ -1,0 +1,29 @@
+name: Evals
+
+on: workflow_dispatch
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: careerpilot
+          POSTGRES_PASSWORD: careerpilot
+          POSTGRES_DB: careerpilot
+        ports:
+          - 5432:5432
+    env:
+      DATABASE_URL: postgresql+asyncpg://careerpilot:careerpilot@localhost:5432/careerpilot
+      REDIS_URL: redis://localhost:6379/0
+      EMBEDDINGS_URL: http://localhost:8080
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: alembic upgrade head
+      - run: python -m evals.run

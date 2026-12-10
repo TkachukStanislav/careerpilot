@@ -35,6 +35,9 @@ async def main():
 
     print(f"Результат: {passed} з {len(cases)}")
     save_result("vacancies", passed, len(cases))
+    if passed < len(cases) * 0.8:
+        print("Не пройшов 80% тестів")
+        raise SystemExit(1)
 
 
 asyncio.run(main())

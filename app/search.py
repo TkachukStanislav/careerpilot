@@ -1,4 +1,5 @@
 from sqlalchemy import select
+from langfuse import observe
 
 from app.db import SessionLocal
 from app.embeddings import embed
@@ -17,6 +18,7 @@ async def search_vacancies(query: str, limit: int = 3) -> list[Vacancy]:
         return list(result.scalars())
 
 
+@observe()
 async def search_chunks(query: str, limit: int = 3, document_id: int | None = None):
     query_vector = await embed(query)
     distance = Chunk.embedding.cosine_distance(query_vector)

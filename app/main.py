@@ -3,6 +3,7 @@ from pypdf import PdfReader
 from sqlalchemy import func, select, text
 from fastapi.responses import StreamingResponse
 
+from langfuse import observe
 from app.citations import cited_numbers
 from app.db import SessionLocal
 from app.embeddings import embed
@@ -12,6 +13,7 @@ from app.search import search_vacancies, search_chunks
 from app.llm import generate_text, analyze_vacancy, compare_resume, stream_text, chat_reply, ask_with_tools, answer_with_tools, run_agent, draft_letter, answer_from_context
 from app.cache import redis_client
 from app.chunking import split_text
+import app.tracing  # noqa: F401
 import re
 
 app = FastAPI(title="CareerPilot")
@@ -237,6 +239,7 @@ async def chunk_search(q: str = Query(..., min_length=2), limit: int = Query(3, 
 
 
 @app.post("/ask")
+@observe()
 async def ask_documents(question: str = Query(..., min_length=3), document_id: int | None = None):
     rows = await search_chunks(question, limit=3, document_id=document_id)
     fragments = [chunk.text for chunk, distance in rows]

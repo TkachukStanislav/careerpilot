@@ -1,3 +1,4 @@
+from langfuse import observe
 from google import genai
 from google.genai import types
 
@@ -239,6 +240,7 @@ RAG_PROMPT = (
 )
 
 
+@observe()
 async def answer_from_context(question: str, fragments: list[str]) -> str:
     context = "\n\n".join(f"[{number}] {text}" for number, text in enumerate(fragments, start=1))
     response = await client.aio.models.generate_content(

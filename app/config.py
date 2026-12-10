@@ -9,6 +9,9 @@ class Settings(BaseSettings):
     embeddings_url: str
     gemini_api_key: str
     gemini_model: str = "gemini-3.5-flash-lite"
+    langfuse_public_key: str = ""
+    langfuse_secret_key: str = ""
+    langfuse_base_url: str = "https://cloud.langfuse.com"
 
 
 settings = Settings()

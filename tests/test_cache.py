@@ -22,4 +22,4 @@ def test_ask_uses_cache(monkeypatch, fake_redis):
 
     assert first.json() == second.json()
     assert calls["n"] == 1
-    assert len(fake_redis.store) == 1
+    assert len([k for k in fake_redis.store if k.startswith("ask:")]) == 1

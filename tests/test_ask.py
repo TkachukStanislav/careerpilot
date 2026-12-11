@@ -15,7 +15,7 @@ async def fake_answer(question, fragments):
     return "Так, знає Redis [1, 2]."
 
 
-def test_ask_returns_only_existing_sources(monkeypatch):
+def test_ask_returns_only_existing_sources(monkeypatch, fake_redis):
     monkeypatch.setattr(main, "search_chunks", fake_search)
     monkeypatch.setattr(main, "answer_from_context", fake_answer)
 

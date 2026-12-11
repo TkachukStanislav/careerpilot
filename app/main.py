@@ -14,10 +14,11 @@ from app.models import UsageLog, Vacancy, Draft, Chunk, Document
 from app.schemas import VacancyCreate, VacancyResponse, VacancyAnalysis, MatchRequest, MatchResult, ChatRequest, DocumentCreate
 from app.search import search_vacancies, search_chunks
 from app.llm import generate_text, analyze_vacancy, compare_resume, stream_text, chat_reply, ask_with_tools, answer_with_tools, run_agent, draft_letter, answer_from_context
-from app.cache import redis_client
+from app.cache import redis_client, ask_cache_key
 from app.chunking import split_text
 import app.tracing  # noqa: F401
 import re
+import json
 
 app = FastAPI(title="CareerPilot")
 @app.exception_handler(errors.ServerError)
@@ -249,6 +250,10 @@ async def chunk_search(q: str = Query(..., min_length=2), limit: int = Query(3, 
 @app.post("/ask")
 @observe()
 async def ask_documents(question: str = Query(..., min_length=3), document_id: int | None = None):
+    key = ask_cache_key(question, document_id)
+    cached = await redis_client.get(key)
+    if cached:
+        return json.loads(cached)
     rows = await search_chunks(question, limit=3, document_id=document_id)
     fragments = [chunk.text for chunk, distance in rows]
     answer = await answer_from_context(question, fragments)
@@ -258,7 +263,9 @@ async def ask_documents(question: str = Query(..., min_length=3), document_id: i
         for number, (chunk, distance) in enumerate(rows, start=1)
         if number in cited
     ]
-    return {"answer": answer, "sources": sources}
+    result = {"answer": answer, "sources": sources}
+    await redis_client.set(key, json.dumps(result), ex=86400)
+    return result
 
 
 

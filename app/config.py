@@ -13,6 +13,6 @@ class Settings(BaseSettings):
     langfuse_public_key: str = ""
     langfuse_secret_key: str = ""
     langfuse_base_url: str = "https://cloud.langfuse.com"
-
+    daily_budget_usd: float = 1.0
 
 settings = Settings()

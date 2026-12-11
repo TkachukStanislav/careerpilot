@@ -16,6 +16,8 @@ from app.search import search_vacancies, search_chunks
 from app.llm import generate_text, analyze_vacancy, compare_resume, stream_text, chat_reply, ask_with_tools, answer_with_tools, run_agent, draft_letter, answer_from_context
 from app.cache import redis_client, ask_cache_key, hit_limit, cache_get, cache_set    
 from app.chunking import split_text
+from app.budget import spent_today
+from app.config import settings
 import app.tracing  # noqa: F401
 import re
 import json
@@ -257,6 +259,8 @@ async def ask_documents(request: Request, question: str = Query(..., min_length=
     cached = await cache_get(key)
     if cached:
         return json.loads(cached)
+    if await spent_today() >= settings.daily_budget_usd:
+        raise HTTPException(status_code=503, detail="Daily budget exceeded")
     rows = await search_chunks(question, limit=3, document_id=document_id)
     fragments = [chunk.text for chunk, distance in rows]
     answer = await answer_from_context(question, fragments)

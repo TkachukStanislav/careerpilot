@@ -27,3 +27,10 @@ def fake_redis(monkeypatch):
     monkeypatch.setattr(main, "redis_client", fake)
     monkeypatch.setattr(cache, "redis_client", fake)
     return fake
+
+@pytest.fixture(autouse=True)
+def no_budget_db(monkeypatch):
+    async def zero():
+        return 0.0
+
+    monkeypatch.setattr(main, "spent_today", zero)

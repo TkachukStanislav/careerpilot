@@ -14,7 +14,7 @@ from app.models import UsageLog, Vacancy, Draft, Chunk, Document
 from app.schemas import VacancyCreate, VacancyResponse, VacancyAnalysis, MatchRequest, MatchResult, ChatRequest, DocumentCreate
 from app.search import search_vacancies, search_chunks
 from app.llm import generate_text, analyze_vacancy, compare_resume, stream_text, chat_reply, ask_with_tools, answer_with_tools, run_agent, draft_letter, answer_from_context
-from app.cache import redis_client, ask_cache_key, hit_limit    
+from app.cache import redis_client, ask_cache_key, hit_limit, cache_get, cache_set    
 from app.chunking import split_text
 import app.tracing  # noqa: F401
 import re
@@ -254,7 +254,7 @@ async def ask_documents(request: Request, question: str = Query(..., min_length=
     if await hit_limit(client_id):
         raise HTTPException(status_code=429, detail="Too many requests")
     key = ask_cache_key(question, document_id)
-    cached = await redis_client.get(key)
+    cached = await cache_get(key)
     if cached:
         return json.loads(cached)
     rows = await search_chunks(question, limit=3, document_id=document_id)
@@ -267,7 +267,7 @@ async def ask_documents(request: Request, question: str = Query(..., min_length=
         if number in cited
     ]
     result = {"answer": answer, "sources": sources}
-    await redis_client.set(key, json.dumps(result), ex=86400)
+    await cache_set(key, json.dumps(result), 86400)
     return result
 
 

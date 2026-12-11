@@ -4,7 +4,7 @@ from google.genai import errors
 from app import main
 
 
-def test_ask_returns_503_when_gemini_fails(monkeypatch):
+def test_ask_returns_503_when_gemini_fails(monkeypatch, fake_redis):
     async def fake_search(*args, **kwargs):
         return []
 

@@ -1,6 +1,8 @@
 from langfuse import observe
 from google import genai
 from google.genai import types
+from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
+from google.genai import errors
 
 from app.chat import add_message, get_history
 from app.tools import find_vacancies, get_vacancy_details
@@ -10,6 +12,12 @@ from app.models import UsageLog
 from app.schemas import VacancyAnalysis, MatchResult, JudgeVerdict
 
 client = genai.Client(api_key=settings.gemini_api_key)
+retry_gemini = retry(
+    retry=retry_if_exception_type(errors.ServerError),
+    stop=stop_after_attempt(3),
+    wait=wait_exponential(multiplier=1, min=1, max=4),
+    reraise=True,
+)
 
 SYSTEM_PROMPT = (
     "Ти кар'єрний помічник CareerPilot. "
@@ -52,7 +60,7 @@ async def save_usage(response, endpoint: str) -> None:
         session.add(log)
         await session.commit()
 
-
+@retry_gemini
 async def generate_text(prompt: str, endpoint: str = "general") -> str:
     response = await client.aio.models.generate_content(
         model=settings.gemini_model,
@@ -63,6 +71,7 @@ async def generate_text(prompt: str, endpoint: str = "general") -> str:
     return response.text or ""
 
 
+@retry_gemini
 async def analyze_vacancy(text: str, endpoint: str = "analyze") -> VacancyAnalysis:
     response = await client.aio.models.generate_content(
         model=settings.gemini_model,
@@ -76,6 +85,7 @@ async def analyze_vacancy(text: str, endpoint: str = "analyze") -> VacancyAnalys
     await save_usage(response, endpoint)
     return VacancyAnalysis.model_validate_json(response.text)
 
+@retry_gemini
 async def compare_resume(vacancy_text: str, resume: str, endpoint: str = "match") -> MatchResult:
     response = await client.aio.models.generate_content(
         model=settings.gemini_model,
@@ -104,6 +114,7 @@ async def stream_text(prompt: str, endpoint: str = "stream"):
         await save_usage(last_chunk, endpoint)
 
     
+@retry_gemini
 async def chat_reply(chat_id: str, message: str, endpoint: str = "chat") -> str:
     history = await get_history(chat_id)
     history.append({"role": "user", "text": message})
@@ -124,6 +135,7 @@ async def chat_reply(chat_id: str, message: str, endpoint: str = "chat") -> str:
     await add_message(chat_id, "user", message)
     await add_message(chat_id, "model", reply)
     return reply
+@retry_gemini
 async def ask_with_tools(question: str) -> dict:
     response = await client.aio.models.generate_content(
         model=settings.gemini_model,
@@ -149,6 +161,7 @@ async def ask_with_tools(question: str) -> dict:
 TOOLS = {"find_vacancies": find_vacancies, "get_vacancy_details": get_vacancy_details}
 
 
+@retry_gemini
 async def answer_with_tools(question: str) -> str:
     config = types.GenerateContentConfig(
         system_instruction=SYSTEM_PROMPT,
@@ -180,6 +193,7 @@ async def answer_with_tools(question: str) -> str:
 
 
 
+@retry_gemini
 async def ask_model(contents, config):
     response = await client.aio.models.generate_content(
         model=settings.gemini_model, contents=contents, config=config
@@ -222,6 +236,7 @@ LETTER_PROMPT = (
 )
 
 
+@retry_gemini
 async def draft_letter(vacancy_text: str, resume: str) -> str:
     response = await client.aio.models.generate_content(
         model=settings.gemini_model,
@@ -241,6 +256,7 @@ RAG_PROMPT = (
 
 
 @observe()
+@retry_gemini
 async def answer_from_context(question: str, fragments: list[str]) -> str:
     context = "\n\n".join(f"[{number}] {text}" for number, text in enumerate(fragments, start=1))
     response = await client.aio.models.generate_content(
@@ -260,6 +276,7 @@ JUDGE_PROMPT = (
 )
 
 
+@retry_gemini
 async def judge_answer(question: str, fragments: list[str], answer: str) -> JudgeVerdict:
     context = "\n\n".join(f"[{number}] {text}" for number, text in enumerate(fragments, start=1))
     response = await client.aio.models.generate_content(

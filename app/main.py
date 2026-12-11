@@ -2,6 +2,9 @@ from fastapi import FastAPI, HTTPException, Query, Response, status, UploadFile
 from pypdf import PdfReader
 from sqlalchemy import func, select, text
 from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse
+from google.genai import errors
+
 
 from langfuse import observe
 from app.citations import cited_numbers
@@ -17,7 +20,12 @@ import app.tracing  # noqa: F401
 import re
 
 app = FastAPI(title="CareerPilot")
-
+@app.exception_handler(errors.ServerError)
+async def gemini_unavailable(request, exc):
+    return JSONResponse(
+        status_code=503,
+        content={"detail": "Сервіс моделі тимчасово недоступний, спробуйте пізніше"},
+    )
 async def check_redis() -> bool:
     try:
         await redis_client.ping()

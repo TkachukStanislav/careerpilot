@@ -19,6 +19,20 @@ retry_gemini = retry(
     reraise=True,
 )
 
+
+@retry_gemini
+async def _call(model, contents, config):
+    return await client.aio.models.generate_content(
+        model=model, contents=contents, config=config
+    )
+
+
+async def generate(contents, config):
+    try:
+        return await _call(settings.gemini_model, contents, config)
+    except errors.ServerError:
+        return await _call(settings.gemini_fallback_model, contents, config)
+
 SYSTEM_PROMPT = (
     "Ти кар'єрний помічник CareerPilot. "
     "Відповідай українською, коротко і по суті. "
@@ -47,12 +61,13 @@ async def save_usage(response, endpoint: str) -> None:
         answer = usage.candidates_token_count or 0
         thoughts = usage.thoughts_token_count or 0
         output_tokens = answer + thoughts
-    cost = calculate_cost(settings.gemini_model, input_tokens, output_tokens)
+    model_name = (getattr(response, "model_version", None) or settings.gemini_model).removeprefix("models/")
+    cost = calculate_cost(model_name, input_tokens, output_tokens)
 
     async with SessionLocal() as session:
         log = UsageLog(
             endpoint=endpoint,
-            model=settings.gemini_model,
+            model=model_name,
             input_tokens=input_tokens,
             output_tokens=output_tokens,
             cost_usd=cost,
@@ -60,10 +75,8 @@ async def save_usage(response, endpoint: str) -> None:
         session.add(log)
         await session.commit()
 
-@retry_gemini
 async def generate_text(prompt: str, endpoint: str = "general") -> str:
-    response = await client.aio.models.generate_content(
-        model=settings.gemini_model,
+    response = await generate(
         contents=prompt,
         config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT),
     )
@@ -71,10 +84,8 @@ async def generate_text(prompt: str, endpoint: str = "general") -> str:
     return response.text or ""
 
 
-@retry_gemini
 async def analyze_vacancy(text: str, endpoint: str = "analyze") -> VacancyAnalysis:
-    response = await client.aio.models.generate_content(
-        model=settings.gemini_model,
+    response = await generate(
         contents=f"Проаналізуй вакансію:\n\n{text}",
         config=types.GenerateContentConfig(
             system_instruction=SYSTEM_PROMPT,
@@ -85,10 +96,8 @@ async def analyze_vacancy(text: str, endpoint: str = "analyze") -> VacancyAnalys
     await save_usage(response, endpoint)
     return VacancyAnalysis.model_validate_json(response.text)
 
-@retry_gemini
 async def compare_resume(vacancy_text: str, resume: str, endpoint: str = "match") -> MatchResult:
-    response = await client.aio.models.generate_content(
-        model=settings.gemini_model,
+    response = await generate(
         contents=f"Порівняй резюме з вакансією.\n\nВакансія:\n{vacancy_text}\n\nРезюме:\n{resume}",
         config=types.GenerateContentConfig(
             system_instruction=SYSTEM_PROMPT,
@@ -114,7 +123,6 @@ async def stream_text(prompt: str, endpoint: str = "stream"):
         await save_usage(last_chunk, endpoint)
 
     
-@retry_gemini
 async def chat_reply(chat_id: str, message: str, endpoint: str = "chat") -> str:
     history = await get_history(chat_id)
     history.append({"role": "user", "text": message})
@@ -124,8 +132,7 @@ async def chat_reply(chat_id: str, message: str, endpoint: str = "chat") -> str:
         part = types.Part(text=item["text"])
         contents.append(types.Content(role=item["role"], parts=[part]))
 
-    response = await client.aio.models.generate_content(
-        model=settings.gemini_model,
+    response = await generate(
         contents=contents,
         config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT),
     )
@@ -135,10 +142,8 @@ async def chat_reply(chat_id: str, message: str, endpoint: str = "chat") -> str:
     await add_message(chat_id, "user", message)
     await add_message(chat_id, "model", reply)
     return reply
-@retry_gemini
 async def ask_with_tools(question: str) -> dict:
-    response = await client.aio.models.generate_content(
-        model=settings.gemini_model,
+    response = await generate(
         contents=question,
         config=types.GenerateContentConfig(
             system_instruction=SYSTEM_PROMPT,
@@ -161,7 +166,6 @@ async def ask_with_tools(question: str) -> dict:
 TOOLS = {"find_vacancies": find_vacancies, "get_vacancy_details": get_vacancy_details}
 
 
-@retry_gemini
 async def answer_with_tools(question: str) -> str:
     config = types.GenerateContentConfig(
         system_instruction=SYSTEM_PROMPT,
@@ -170,8 +174,8 @@ async def answer_with_tools(question: str) -> str:
     )
     contents = [types.Content(role="user", parts=[types.Part(text=question)])]
 
-    response = await client.aio.models.generate_content(
-        model=settings.gemini_model, contents=contents, config=config
+    response = await generate(
+        contents=contents, config=config
     )
     await save_usage(response, "agent")
 
@@ -185,18 +189,17 @@ async def answer_with_tools(question: str) -> str:
         parts.append(types.Part.from_function_response(name=call.name, response={"result": result}))
     contents.append(types.Content(role="user", parts=parts))
 
-    response = await client.aio.models.generate_content(
-        model=settings.gemini_model, contents=contents, config=config
+    response = await generate(
+        contents=contents, config=config
     )
     await save_usage(response, "agent")
     return response.text or ""
 
 
 
-@retry_gemini
 async def ask_model(contents, config):
-    response = await client.aio.models.generate_content(
-        model=settings.gemini_model, contents=contents, config=config
+    response = await generate(
+        contents=contents, config=config
     )
     await save_usage(response, "agent")
     return response
@@ -236,10 +239,8 @@ LETTER_PROMPT = (
 )
 
 
-@retry_gemini
 async def draft_letter(vacancy_text: str, resume: str) -> str:
-    response = await client.aio.models.generate_content(
-        model=settings.gemini_model,
+    response = await generate(
         contents=f"Вакансія:\n{vacancy_text}\n\nРезюме:\n{resume}",
         config=types.GenerateContentConfig(system_instruction=LETTER_PROMPT),
     )
@@ -256,11 +257,9 @@ RAG_PROMPT = (
 
 
 @observe()
-@retry_gemini
 async def answer_from_context(question: str, fragments: list[str]) -> str:
     context = "\n\n".join(f"[{number}] {text}" for number, text in enumerate(fragments, start=1))
-    response = await client.aio.models.generate_content(
-        model=settings.gemini_model,
+    response = await generate(
         contents=f"Фрагменти:\n{context}\n\nПитання: {question}",
         config=types.GenerateContentConfig(system_instruction=RAG_PROMPT),
     )
@@ -276,11 +275,9 @@ JUDGE_PROMPT = (
 )
 
 
-@retry_gemini
 async def judge_answer(question: str, fragments: list[str], answer: str) -> JudgeVerdict:
     context = "\n\n".join(f"[{number}] {text}" for number, text in enumerate(fragments, start=1))
-    response = await client.aio.models.generate_content(
-        model=settings.gemini_model,
+    response = await generate(
         contents=f"Питання: {question}\n\nФрагменти:\n{context}\n\nВідповідь: {answer}",
         config=types.GenerateContentConfig(
             system_instruction=JUDGE_PROMPT,

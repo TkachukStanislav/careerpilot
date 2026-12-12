@@ -29,8 +29,10 @@ def test_health_redis_down(monkeypatch):
 
     response = client.get("/health")
 
-    assert response.status_code == 503
+    assert response.status_code == 200
     assert response.json() == {"db": "ok", "redis": "error"}
+
+
 def test_health_db_down(monkeypatch):
     monkeypatch.setattr(main, "check_db", broken)
     monkeypatch.setattr(main, "check_redis", works)

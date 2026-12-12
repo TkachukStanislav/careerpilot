@@ -48,7 +48,7 @@ async def check_db() -> bool:
 async def health(response: Response):
     db_ok = await check_db()
     redis_ok = await check_redis()
-    if not db_ok or not redis_ok:
+    if not db_ok:
         response.status_code = 503
     return {
         "db": "ok" if db_ok else "error",

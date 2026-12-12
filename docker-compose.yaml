@@ -21,6 +21,19 @@ services:
       - "8080:80"
     volumes:
       - hfcache:/data
+  api:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://careerpilot:careerpilot@db:5432/careerpilot
+      REDIS_URL: redis://redis:6379/0
+      EMBEDDINGS_URL: http://embeddings:80
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+      - redis
+      - embeddings
 volumes:
   pgdata:
   hfcache:

@@ -35,6 +35,21 @@ services:
       - embeddings
     restart: unless-stopped
 
+  caddy:
+    image: caddy:2
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set it in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      - api
+    restart: unless-stopped
+
 volumes:
+  caddy_data:
   pgdata:
   hfcache:

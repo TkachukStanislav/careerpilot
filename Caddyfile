@@ -1,0 +1,11 @@
+{$SITE_ADDRESS} {
+	@allowed path /health /ask
+
+	handle @allowed {
+		reverse_proxy api:8000
+	}
+
+	handle {
+		respond 404
+	}
+}

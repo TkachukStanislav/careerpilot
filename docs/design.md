@@ -77,7 +77,7 @@ Known limitation: there is no similarity threshold, so an unrelated question sti
 | What goes wrong | Behaviour |
 |---|---|
 | Model returns 5xx | retries, then a fallback model, then 503 |
-| Redis is down | requests still work, without cache and rate limit |
+| Redis is down | `/ask` still works, without cache and rate limit; `/chat` fails because its history lives in Redis |
 | Database is down | only cached answers still work; `/health` returns 503 |
 | Too many requests | more than 10 per minute per IP gives 429 |
 | Spend grows | daily budget of $1, then 503 (cached answers still work) |

@@ -13,6 +13,7 @@ from app.embeddings import embed
 from app.models import UsageLog, Vacancy, Draft, Chunk, Document
 from app.schemas import VacancyCreate, VacancyResponse, VacancyAnalysis, MatchRequest, MatchResult, ChatRequest, DocumentCreate
 from app.search import search_vacancies, search_chunks
+from app.agent_graph import run_graph_agent
 from app.llm import generate_text, analyze_vacancy, compare_resume, stream_text, chat_reply, ask_with_tools, answer_with_tools, run_agent, draft_letter, answer_from_context
 from app.cache import redis_client, ask_cache_key, hit_limit, cache_get, cache_set    
 from app.chunking import split_text
@@ -176,6 +177,11 @@ async def agent_answer(question: str = Query("Знайди вакансії дл
 @app.post("/agent/run")
 async def agent_run(question: str = Query("Знайди вакансії для Python бекенда, відкрий найцікавішу і скажи, що в ній вимагають")):
     return {"answer": await run_agent(question)}
+
+
+@app.post("/agent/graph")
+async def agent_graph_run(question: str = Query(..., min_length=3)):
+    return {"answer": await run_graph_agent(question)}
 
 
 

@@ -11,7 +11,7 @@ def test_ask_returns_503_when_budget_is_spent(monkeypatch, fake_redis):
         raise AssertionError("не мали дійти до пошуку")
 
     monkeypatch.setattr(main, "spent_today", spent)
-    monkeypatch.setattr(main, "search_chunks", fake_search)
+    monkeypatch.setattr(main, "search_chunks_hybrid", fake_search)
 
     client = TestClient(main.app)
     response = client.post("/ask", params={"question": "test question"})

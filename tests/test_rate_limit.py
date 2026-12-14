@@ -10,7 +10,7 @@ def test_ask_returns_429_after_limit(monkeypatch, fake_redis):
     async def fake_answer(*args, **kwargs):
         return "У документах цього нема"
 
-    monkeypatch.setattr(main, "search_chunks", fake_search)
+    monkeypatch.setattr(main, "search_chunks_hybrid", fake_search)
     monkeypatch.setattr(main, "answer_from_context", fake_answer)
 
     client = TestClient(main.app)

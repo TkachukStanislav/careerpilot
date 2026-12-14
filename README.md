@@ -8,7 +8,7 @@ Python, FastAPI, Postgres + pgvector, Redis, Docker, Gemini API, AWS.
 
 - **Semantic vacancy search** with a self-hosted embedding model.
 - **Vacancy analysis and CV matching** with structured (typed) model output.
-- **RAG over your documents** (text or PDF): answers cite the source chunks, and say so when the documents do not contain the answer.
+- **RAG over your documents** (text or PDF) with hybrid search (vector + full-text): answers cite the source chunks, and say so when the documents do not contain the answer.
 - **Agent with tools** (up to 5 steps), also built with **LangGraph** (`POST /agent/graph`) and tested with a mocked model, and an **MCP server** that exposes vacancy search to MCP clients.
 - **Cover letter drafts** that a human approves or rejects. Nothing is sent automatically.
 - **Cost and abuse control:** usage log, $1 daily budget and a rate limit on `/ask`, answer cache.

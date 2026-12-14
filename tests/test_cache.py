@@ -13,7 +13,7 @@ def test_ask_uses_cache(monkeypatch, fake_redis):
         calls["n"] += 1
         return "У документах цього нема"
 
-    monkeypatch.setattr(main, "search_chunks", fake_search)
+    monkeypatch.setattr(main, "search_chunks_hybrid", fake_search)
     monkeypatch.setattr(main, "answer_from_context", fake_answer)
 
     client = TestClient(main.app)

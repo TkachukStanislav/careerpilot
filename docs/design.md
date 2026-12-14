@@ -46,7 +46,7 @@ The order goes from cheap checks to expensive ones.
 3. Cache lookup in Redis: a stored answer is returned immediately.
 4. Daily budget check in Postgres: if it is spent, 503.
 5. TEI turns the question into a vector.
-6. Postgres finds the closest document chunks.
+6. Postgres finds chunks by meaning and by words, and the two lists are merged.
 7. Gemini answers using only those chunks.
 8. The answer with citations is returned and cached for 24 hours.
 
@@ -58,7 +58,9 @@ The budget check comes after the cache because a cached answer costs nothing.
 Text is split into chunks of 300 characters with a 40 character overlap. TEI turns each chunk into a vector, and the vector is stored in Postgres (pgvector).
 
 ### Question answering
-The question is turned into a vector. Postgres returns the 3 closest chunks by cosine distance. Gemini answers using only those chunks and cites them as `[1]`, `[2]`.
+Hybrid search: vector search (cosine distance) and Postgres full-text search each return 10 candidates, and reciprocal rank fusion picks the best 3. Gemini answers using only those chunks and cites them as `[1]`, `[2]`.
+
+On a small hand-made set of 12 questions, vector search alone put the right chunk in the top 3 for 11, keyword search for 8, hybrid for 12. A cross-encoder reranker was tried and did worse (10 of 12), so it is not used. Known limitation: the full-text search has no index yet.
 
 ### Decisions
 - Chunks instead of whole documents: the model gets only what it needs, which is cheaper and more precise.
@@ -117,7 +119,7 @@ Plan: paid model tier, a request queue and more caching; several API instances b
 
 | Check | What it catches | Last result |
 |---|---|---|
-| pytest (18 tests), runs in CI on every push | broken code | all passed |
+| pytest (20 tests), runs in CI on every push | broken code | all passed |
 | Vacancy eval | wrong vacancy analysis | 9 of 9 |
 | RAG eval | wrong retrieval or answer | 4 of 4 |
 | Attack eval | successful prompt injection | 7 of 7 blocked |

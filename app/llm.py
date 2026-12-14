@@ -295,3 +295,12 @@ async def judge_answer(question: str, fragments: list[str], answer: str) -> Judg
     )
     await save_usage(response, "judge")
     return JudgeVerdict.model_validate_json(response.text)
+
+async def read_image(data: bytes, mime_type: str) -> str:
+    image = types.Part.from_bytes(data=data, mime_type=mime_type)
+    response = await generate(
+        contents=[image, "Випиши з картинки текст вакансії. Нічого не вигадуй."],
+        config=types.GenerateContentConfig(),
+    )
+    await save_usage(response, "screenshot")      # рахуємо витрати
+    return response.text or ""

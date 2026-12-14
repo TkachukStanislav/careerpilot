@@ -14,7 +14,7 @@ from app.models import UsageLog, Vacancy, Draft, Chunk, Document
 from app.schemas import VacancyCreate, VacancyResponse, VacancyAnalysis, MatchRequest, MatchResult, ChatRequest, DocumentCreate
 from app.search import search_vacancies, search_chunks, search_chunks_hybrid
 from app.agent_graph import run_graph_agent
-from app.llm import generate_text, analyze_vacancy, compare_resume, stream_text, chat_reply, ask_with_tools, answer_with_tools, run_agent, draft_letter, answer_from_context
+from app.llm import generate_text, analyze_vacancy, compare_resume, stream_text, chat_reply, ask_with_tools, answer_with_tools, run_agent, draft_letter, answer_from_context, read_image
 from app.cache import redis_client, ask_cache_key, hit_limit, cache_get, cache_set    
 from app.chunking import split_text
 from app.budget import spent_today
@@ -289,3 +289,10 @@ async def upload_pdf(file: UploadFile):
     if not pdf_text.strip():
         raise HTTPException(status_code=400, detail="У PDF немає тексту")
     return await save_document(file.filename, pdf_text)
+
+@app.post("/vacancies/screenshot")
+async def vacancy_from_screenshot(file: UploadFile):
+    if file.content_type not in ("image/png", "image/jpeg"):
+        raise HTTPException(status_code=400, detail="Потрібна картинка PNG або JPEG")
+    data = await file.read()
+    return {"text": await read_image(data, file.content_type)}
